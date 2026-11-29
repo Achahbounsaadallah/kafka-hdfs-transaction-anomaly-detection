@@ -1,0 +1,14 @@
+[project]
+name = "kafka-hdfs-transaction-anomaly-detection"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.15"
+dependencies = []
+
+[project.scripts]
+kafka-hdfs-transaction-anomaly-detection = "kafka_hdfs_transaction_anomaly_detection:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
