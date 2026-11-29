@@ -200,25 +200,26 @@ services:
   # AIRFLOW
   # =================================
 
+  
+  # =================================
+  # AIRFLOW
+  # =================================
+
   airflow:
     build:
       context: ./airflow
       dockerfile: Dockerfile
-      args:
-        AIRFLOW_BUILD_ID: ${AIRFLOW_BUILD_ID}
 
     image: custom-airflow-kafka-hadoop:1.0
 
     container_name: airflow
     hostname: airflow
 
-    env_file:
-      - .env
-
-    command: ["bash", "/opt/airflow/start-airflow.sh"]
-
     ports:
       - "8080:8080"
+
+    env_file:
+      - .env
 
     environment:
       # Airflow configuration
@@ -234,18 +235,22 @@ services:
       AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEBSERVER_SECRET_KEY}
       AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
 
-      # Scheduler configuration
+      # Admin user
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD}
+
+      # Scheduler
       AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
       AIRFLOW__SCHEDULER__DAG_FILE_PROCESSOR_TIMEOUT: "120"
 
-      # Existing administrator to replace on first rotation
-      AIRFLOW_INITIAL_ADMIN_USERNAME: saad
-
     volumes:
+      # DAGs
       - ./airflow/dags:/opt/airflow/dags
+
+      # Project files
       - ./:/opt/airflow/project
+
+      # Docker socket
       - /var/run/docker.sock:/var/run/docker.sock
-      - airflow_admin_state:/opt/airflow/admin-state
 
     group_add:
       - "0"
@@ -268,6 +273,7 @@ services:
       - bigdata-network
 
     restart: unless-stopped
+
 
 
 # =================================
