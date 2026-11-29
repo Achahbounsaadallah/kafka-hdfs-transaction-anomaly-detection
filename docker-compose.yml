@@ -1,4 +1,3 @@
-
 services:
 
   # =================================
@@ -40,7 +39,6 @@ services:
 
     restart: unless-stopped
 
-
   # =================================
   # HADOOP NAMENODE
   # =================================
@@ -72,7 +70,6 @@ services:
 
     restart: unless-stopped
 
-
   # =================================
   # HADOOP DATANODE
   # =================================
@@ -103,7 +100,6 @@ services:
 
     restart: unless-stopped
 
-
   # =================================
   # HADOOP RESOURCE MANAGER
   # =================================
@@ -131,7 +127,6 @@ services:
       - bigdata-network
 
     restart: unless-stopped
-
 
   # =================================
   # HADOOP NODE MANAGER
@@ -165,7 +160,6 @@ services:
 
     restart: unless-stopped
 
-
   # =================================
   # POSTGRESQL - AIRFLOW DATABASE
   # =================================
@@ -184,7 +178,7 @@ services:
       - airflow_postgres_data:/var/lib/postgresql/data
 
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U airflow -d airflow"]
+      test: [ "CMD-SHELL", "pg_isready -U airflow -d airflow" ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -195,12 +189,11 @@ services:
 
     restart: unless-stopped
 
-
   # =================================
   # AIRFLOW
   # =================================
 
-  
+
   # =================================
   # AIRFLOW
   # =================================
@@ -274,7 +267,61 @@ services:
 
     restart: unless-stopped
 
+  # =================================
+  # FASTAPI - ANOMALY API
+  # =================================
 
+  anomaly-api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+
+    image: transaction-anomaly-api:1.0
+
+    container_name: anomaly-api
+    hostname: anomaly-api
+
+    ports:
+      - "8000:8000"
+
+    environment:
+      WEBHDFS_URL: http://namenode:9870
+
+    depends_on:
+      - namenode
+
+    networks:
+      - bigdata-network
+
+    restart: unless-stopped
+
+  # =================================
+  # GRAFANA
+  # =================================
+
+  grafana:
+    image: grafana/grafana:latest
+
+    container_name: grafana
+    hostname: grafana
+
+    ports:
+      - "3000:3000"
+
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+
+    volumes:
+      - grafana_data:/var/lib/grafana
+
+    depends_on:
+      - anomaly-api
+
+    networks:
+      - bigdata-network
+
+    restart: unless-stopped
 
 # =================================
 # VOLUMES
@@ -286,11 +333,11 @@ volumes:
   datanode_data:
   airflow_postgres_data:
   airflow_admin_state:
+  grafana_data:
 
-
-# =================================
-# NETWORK
-# =================================
+    # =================================
+    # NETWORK
+    # =================================
 
 networks:
   bigdata-network:
