@@ -1,11 +1,16 @@
-
 name: Kafka Integration Tests
 
 on:
   push:
-    branches: [main, develop]
+    branches:
+      - main
+      - develop
+      - feature/ci-github-actions
+
   pull_request:
-    branches: [main, develop]
+    branches:
+      - main
+      - develop
 
 jobs:
   kafka-integration-test:
@@ -55,4 +60,51 @@ jobs:
 
       - name: Stop Kafka
         if: always()
-        run: docker compose stop kafka
+        run: docker compose stop kafka    
+
+  
+  hdfs-integration-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Start HDFS
+        run: |
+          docker compose -f docker-compose.hdfs-ci.yml up -d --build
+
+      - name: Wait for HDFS DataNode
+        run: |
+          for i in {1..60}; do
+            if docker exec namenode hdfs dfsadmin -report 2>/dev/null |
+               grep -q "Live datanodes (1)"; then
+              echo "HDFS is ready"
+              exit 0
+            fi
+
+            sleep 5
+          done
+
+          echo "HDFS failed to start"
+
+          docker logs namenode
+          docker logs datanode
+
+          exit 1
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pytest
+        run: pip install pytest
+
+      - name: Run HDFS integration tests
+        run: pytest tests/integration/test_hdfs.py -v
+
+      - name: Stop HDFS
+        if: always()
+        run: |
+          docker compose -f docker-compose.hdfs-ci.yml down -v
