@@ -108,3 +108,86 @@ jobs:
         if: always()
         run: |
           docker compose -f docker-compose.hdfs-ci.yml down -v
+          
+  kafka-hdfs-integration-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install pytest kafka-python pandas
+
+      - name: Start Kafka
+        run: docker compose up -d kafka
+
+      - name: Start HDFS
+        run: |
+          docker compose -f docker-compose.hdfs-ci.yml up -d --build
+
+      - name: Wait for Kafka
+        run: |
+          for i in {1..30}; do
+            if docker exec kafka /opt/kafka/bin/kafka-topics.sh \
+              --bootstrap-server kafka:9092 --list; then
+              echo "Kafka is ready"
+              exit 0
+            fi
+            sleep 5
+          done
+
+          echo "Kafka failed to start"
+          docker logs kafka
+          exit 1
+
+      - name: Wait for HDFS DataNode
+        run: |
+          for i in {1..60}; do
+            if docker exec namenode hdfs dfsadmin -report 2>/dev/null |
+               grep -q "Live datanodes (1)"; then
+              echo "HDFS is ready"
+              exit 0
+            fi
+            sleep 5
+          done
+
+          echo "HDFS failed to start"
+          docker logs namenode
+          docker logs datanode
+          exit 1
+
+      - name: Create Kafka test topic
+        run: |
+          docker exec kafka /opt/kafka/bin/kafka-topics.sh \
+            --bootstrap-server kafka:9092 \
+            --create --if-not-exists \
+            --topic transactions_test \
+            --partitions 1 \
+            --replication-factor 1
+
+      - name: Run Kafka to HDFS integration test
+        env:
+          KAFKA_SERVER: localhost:29092
+          KAFKA_TOPIC: transactions_test
+        run: |
+          pytest tests/integration/test_kafka_hdfs.py -v
+
+      - name: Display Consumer logs on failure
+        if: failure()
+        run: |
+          docker logs kafka
+          docker logs namenode
+          docker logs datanode
+
+      - name: Stop Kafka and HDFS
+        if: always()
+        run: |
+          docker compose stop kafka
+          docker compose -f docker-compose.hdfs-ci.yml down -v
