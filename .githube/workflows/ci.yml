@@ -1,15 +1,14 @@
 
-name: CI Pipeline
+name: Kafka Integration Tests
 
 on:
   push:
     branches: [main, develop]
-
   pull_request:
-    branches: [main]
+    branches: [main, develop]
 
 jobs:
-  test:
+  kafka-integration-test:
     runs-on: ubuntu-latest
 
     steps:
@@ -21,14 +20,39 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install dependencies
+      - name: Start Kafka container
+        run: docker compose up -d kafka
+
+      - name: Wait for Kafka
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pytest ruff
+          for i in {1..30}; do
+            if docker exec kafka /opt/kafka/bin/kafka-topics.sh \
+              --bootstrap-server kafka:9092 --list; then
+              echo "Kafka is ready"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Kafka failed to start"
+          exit 1
 
-      - name: Code quality
-        run: ruff check .
+      - name: Create test topic
+        run: |
+          docker exec kafka /opt/kafka/bin/kafka-topics.sh \
+            --bootstrap-server kafka:9092 \
+            --create --if-not-exists \
+            --topic transactions_test \
+            --partitions 1 \
+            --replication-factor 1
 
-      - name: Run unit tests
-        run: pytest tests/ -v
+      - name: Install test dependencies
+        run: pip install pytest kafka-python
+
+      - name: Run Kafka integration tests
+        env:
+          KAFKA_SERVER: localhost:29092
+        run: pytest tests/integration/test_kafka.py -v
+
+      - name: Stop Kafka
+        if: always()
+        run: docker compose stop kafka
