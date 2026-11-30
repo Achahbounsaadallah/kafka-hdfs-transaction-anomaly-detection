@@ -17,7 +17,7 @@ KAFKA_SERVER = os.getenv(
     "kafka:9092"
 )
 
-TOPIC_NAME = "transactions"
+TOPIC_NAME = os.getenv("KAFKA_TOPIC", "transactions")
 
 CSV_PATH = os.getenv(
     "CSV_PATH",

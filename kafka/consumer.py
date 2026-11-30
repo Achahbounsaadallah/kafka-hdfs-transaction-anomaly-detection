@@ -306,7 +306,7 @@ def archive_batch(records):
             next_offset = max(offsets) + 1
 
             offsets_to_commit[topic_partition] = (
-                OffsetAndMetadata(next_offset, "")
+                OffsetAndMetadata(next_offset, "",-1)
             )
 
         consumer.commit(
