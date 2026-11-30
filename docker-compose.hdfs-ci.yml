@@ -1,0 +1,23 @@
+services:
+  namenode:
+    build:
+      context: ./docker/namenode
+      dockerfile: Dockerfile
+    image: custom-hadoop-namenode:3.2.1-python3
+    container_name: namenode
+    hostname: namenode
+    environment:
+      CLUSTER_NAME: hadoop-cluster
+    env_file:
+      - hadoop.env
+
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: datanode
+    hostname: datanode
+    environment:
+      SERVICE_PRECONDITION: "namenode:9870"
+    env_file:
+      - hadoop.env
+    depends_on:
+      - namenode
